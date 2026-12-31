@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-
+from app.services.auth.routes import router as auth_router
 from app.core.config import settings
 from app.database.session import engine
 
@@ -14,7 +14,7 @@ app = FastAPI(
         "Fee and Financial Management System for ERP"
     )
 )
-
+app.include_router(auth_router)
 
 app.add_middleware(
     CORSMiddleware,
