@@ -2,29 +2,25 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from app.services.auth.routes import router as auth_router
+
 from app.core.config import settings
 from app.database.session import engine
-
+from app.services.auth.routes import router as auth_router
+from app.services.fees import models as fee_models  # noqa: F401
 
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description=(
-        "Fee and Financial Management System for ERP"
-    )
+    description=("Fee and Financial Management System for ERP"),
 )
 app.include_router(auth_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
 
@@ -33,16 +29,13 @@ def root():
     return {
         "application": settings.APP_NAME,
         "version": settings.APP_VERSION,
-        "message": "Welcome to EduFinance ERP"
+        "message": "Welcome to EduFinance ERP",
     }
 
 
 @app.get("/api/health")
 def health_check():
-    return {
-        "status": "healthy",
-        "service": "EduFinance Backend"
-    }
+    return {"status": "healthy", "service": "EduFinance Backend"}
 
 
 @app.get("/api/health/database")
@@ -54,11 +47,8 @@ def database_health():
         return {
             "status": "healthy",
             "database": "PostgreSQL",
-            "connection": "successful"
+            "connection": "successful",
         }
 
     except SQLAlchemyError:
-        raise HTTPException(
-            status_code=503,
-            detail="Database connection failed"
-        )
+        raise HTTPException(status_code=503, detail="Database connection failed")
