@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.database.session import engine
 from app.services.auth.routes import router as auth_router
 from app.services.fees import models as fee_models  # noqa: F401
+from app.services.fees.routes import router as fees_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -14,6 +15,7 @@ app = FastAPI(
     description=("Fee and Financial Management System for ERP"),
 )
 app.include_router(auth_router)
+app.include_router(fees_router)
 
 app.add_middleware(
     CORSMiddleware,
