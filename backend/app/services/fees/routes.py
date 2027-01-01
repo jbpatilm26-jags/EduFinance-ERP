@@ -1,21 +1,37 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    Path,
+    Query,
+    Response,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.services.auth.dependencies import require_roles
-from app.services.auth.models import UserRole
+from app.services.auth.models import User, UserRole
 from app.services.fees import service
+from app.services.fees.models import FeeStructureStatus
 from app.services.fees.schemas import (
     FeeCategoryCreate,
     FeeCategoryResponse,
     FeeCategoryUpdate,
+    FeeStructureCreate,
+    FeeStructureItemCreate,
+    FeeStructureItemResponse,
+    FeeStructureItemUpdate,
+    FeeStructureResponse,
+    FeeStructureSummaryResponse,
+    FeeStructureUpdate,
 )
 
 # ==========================================
-# Router Configuration
+# ROUTER CONFIGURATION
 # ==========================================
+
 
 router = APIRouter(
     prefix="/api/fees",
@@ -24,16 +40,44 @@ router = APIRouter(
 
 
 # ==========================================
-# Dependency Configuration
+# DEPENDENCY CONFIGURATION
 # ==========================================
 
-DatabaseSession = Annotated[Session, Depends(get_db)]
+
+DatabaseSession = Annotated[
+    Session,
+    Depends(get_db),
+]
 
 CategoryID = Annotated[int, Path(gt=0)]
+
+StructureID = Annotated[int, Path(gt=0)]
+
+ItemID = Annotated[int, Path(gt=0)]
 
 CategorySearch = Annotated[
     str | None,
     Query(max_length=100),
+]
+
+StructureSearch = Annotated[
+    str | None,
+    Query(max_length=150),
+]
+
+AcademicYearFilter = Annotated[
+    str | None,
+    Query(pattern=r"^[0-9]{4}-[0-9]{4}$"),
+]
+
+ProgramFilter = Annotated[
+    str | None,
+    Query(max_length=100),
+]
+
+SemesterFilter = Annotated[
+    int | None,
+    Query(ge=1, le=12),
 ]
 
 staff_only = require_roles(
@@ -41,9 +85,14 @@ staff_only = require_roles(
     UserRole.ACCOUNTANT,
 )
 
+StaffUser = Annotated[
+    User,
+    Depends(staff_only),
+]
+
 
 # ==========================================
-# Create Fee Category
+# PART 1: FEE CATEGORY MANAGEMENT
 # ==========================================
 
 
@@ -63,11 +112,6 @@ def create_fee_category(
     )
 
 
-# ==========================================
-# List Fee Categories
-# ==========================================
-
-
 @router.get(
     "/categories",
     response_model=list[FeeCategoryResponse],
@@ -85,11 +129,6 @@ def list_fee_categories(
     )
 
 
-# ==========================================
-# Get Fee Category by ID
-# ==========================================
-
-
 @router.get(
     "/categories/{category_id}",
     response_model=FeeCategoryResponse,
@@ -103,11 +142,6 @@ def get_fee_category(
         db=db,
         category_id=category_id,
     )
-
-
-# ==========================================
-# Update Fee Category
-# ==========================================
 
 
 @router.patch(
@@ -124,4 +158,208 @@ def update_fee_category(
         db=db,
         category_id=category_id,
         data=data,
+    )
+
+
+# ==========================================
+# PART 2: CREATE FEE STRUCTURE
+# ==========================================
+
+
+@router.post(
+    "/structures",
+    response_model=FeeStructureResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_fee_structure(
+    data: FeeStructureCreate,
+    db: DatabaseSession,
+    current_user: StaffUser,
+):
+    return service.create_structure(
+        db=db,
+        data=data,
+        created_by=current_user.id,
+    )
+
+
+# ==========================================
+# PART 3: LIST FEE STRUCTURES
+# ==========================================
+
+
+@router.get(
+    "/structures",
+    response_model=list[FeeStructureSummaryResponse],
+    dependencies=[Depends(staff_only)],
+)
+def list_fee_structures(
+    db: DatabaseSession,
+    academic_year: AcademicYearFilter = None,
+    program: ProgramFilter = None,
+    semester: SemesterFilter = None,
+    structure_status: FeeStructureStatus | None = None,
+    search: StructureSearch = None,
+):
+    return service.list_structures(
+        db=db,
+        academic_year=academic_year,
+        program=program,
+        semester=semester,
+        structure_status=structure_status,
+        search=search,
+    )
+
+
+# ==========================================
+# PART 4: GET FEE STRUCTURE DETAILS
+# ==========================================
+
+
+@router.get(
+    "/structures/{structure_id}",
+    response_model=FeeStructureResponse,
+    dependencies=[Depends(staff_only)],
+)
+def get_fee_structure(
+    structure_id: StructureID,
+    db: DatabaseSession,
+):
+    return service.get_structure(
+        db=db,
+        structure_id=structure_id,
+    )
+
+
+# ==========================================
+# PART 5: UPDATE FEE STRUCTURE
+# ==========================================
+
+
+@router.patch(
+    "/structures/{structure_id}",
+    response_model=FeeStructureResponse,
+    dependencies=[Depends(staff_only)],
+)
+def update_fee_structure(
+    structure_id: StructureID,
+    data: FeeStructureUpdate,
+    db: DatabaseSession,
+):
+    return service.update_structure(
+        db=db,
+        structure_id=structure_id,
+        data=data,
+    )
+
+
+# ==========================================
+# PART 6: ADD FEE COMPONENT
+# ==========================================
+
+
+@router.post(
+    "/structures/{structure_id}/items",
+    response_model=FeeStructureItemResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(staff_only)],
+)
+def add_fee_structure_item(
+    structure_id: StructureID,
+    data: FeeStructureItemCreate,
+    db: DatabaseSession,
+):
+    return service.add_structure_item(
+        db=db,
+        structure_id=structure_id,
+        data=data,
+    )
+
+
+# ==========================================
+# PART 7: UPDATE FEE COMPONENT
+# ==========================================
+
+
+@router.patch(
+    "/structures/{structure_id}/items/{item_id}",
+    response_model=FeeStructureItemResponse,
+    dependencies=[Depends(staff_only)],
+)
+def update_fee_structure_item(
+    structure_id: StructureID,
+    item_id: ItemID,
+    data: FeeStructureItemUpdate,
+    db: DatabaseSession,
+):
+    return service.update_structure_item(
+        db=db,
+        structure_id=structure_id,
+        item_id=item_id,
+        data=data,
+    )
+
+
+# ==========================================
+# PART 8: REMOVE FEE COMPONENT
+# ==========================================
+
+
+@router.delete(
+    "/structures/{structure_id}/items/{item_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    dependencies=[Depends(staff_only)],
+)
+def remove_fee_structure_item(
+    structure_id: StructureID,
+    item_id: ItemID,
+    db: DatabaseSession,
+):
+    service.remove_structure_item(
+        db=db,
+        structure_id=structure_id,
+        item_id=item_id,
+    )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ==========================================
+# PART 9: ACTIVATE FEE STRUCTURE
+# ==========================================
+
+
+@router.post(
+    "/structures/{structure_id}/activate",
+    response_model=FeeStructureResponse,
+    dependencies=[Depends(staff_only)],
+)
+def activate_fee_structure(
+    structure_id: StructureID,
+    db: DatabaseSession,
+):
+    return service.activate_structure(
+        db=db,
+        structure_id=structure_id,
+    )
+
+
+# ==========================================
+# PART 10: ARCHIVE FEE STRUCTURE
+# ==========================================
+
+
+@router.post(
+    "/structures/{structure_id}/archive",
+    response_model=FeeStructureResponse,
+    dependencies=[Depends(staff_only)],
+)
+def archive_fee_structure(
+    structure_id: StructureID,
+    db: DatabaseSession,
+):
+    return service.archive_structure(
+        db=db,
+        structure_id=structure_id,
     )

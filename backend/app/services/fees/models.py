@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -87,6 +88,11 @@ class FeeCategory(Base):
     )
 
 
+Index(
+    "uq_fee_category_name_lower",
+    func.lower(FeeCategory.name),
+    unique=True,
+)
 # ==========================================================
 # MODEL 2: FEE STRUCTURE
 # ==========================================================
