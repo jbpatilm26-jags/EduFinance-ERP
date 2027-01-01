@@ -1,15 +1,14 @@
 from logging.config import fileConfig
 
-from sqlalchemy import pool
-
 from alembic import context
+from sqlalchemy import pool
 
 from app.core.config import settings
 from app.database.session import Base
+from app.services.auth import models as auth_models  # noqa: F401
+from app.services.fees import models as fee_models  # noqa: F401
 
 # Import models so Alembic can detect the tables.
-from app.services.auth import models as auth_models
-
 
 config = context.config
 
@@ -23,18 +22,14 @@ target_metadata = Base.metadata
 
 def run_migrations_offline():
 
-    url = settings.database_url.render_as_string(
-        hide_password=False
-    )
+    url = settings.database_url.render_as_string(hide_password=False)
 
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
-        dialect_opts={
-            "paramstyle": "named"
-        },
-        compare_type=True
+        dialect_opts={"paramstyle": "named"},
+        compare_type=True,
     )
 
     with context.begin_transaction():
@@ -45,17 +40,11 @@ def run_migrations_online():
 
     from sqlalchemy import create_engine
 
-    connectable = create_engine(
-        settings.database_url,
-        poolclass=pool.NullPool
-    )
+    connectable = create_engine(settings.database_url, poolclass=pool.NullPool)
 
     with connectable.connect() as connection:
-
         context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            compare_type=True
+            connection=connection, target_metadata=target_metadata, compare_type=True
         )
 
         with context.begin_transaction():
