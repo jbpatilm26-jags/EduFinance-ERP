@@ -1027,3 +1027,16 @@ def calculate_allocation_status(
         return FeeAllocationStatus.PAID
 
     return FeeAllocationStatus.PARTIALLY_PAID
+
+
+def list_eligible_students(db: Session):
+    statement = (
+        select(User)
+        .where(
+            User.role == UserRole.STUDENT,
+            User.is_active.is_(True),
+        )
+        .order_by(User.name.asc(), User.id.asc())
+    )
+
+    return list(db.scalars(statement).all())

@@ -18,6 +18,7 @@ from app.services.auth.models import User, UserRole
 from app.services.fees import service
 from app.services.fees.models import FeeAllocationStatus, FeeStructureStatus
 from app.services.fees.schemas import (
+    AllocationStudentResponse,
     FeeCategoryCreate,
     FeeCategoryResponse,
     FeeCategoryUpdate,
@@ -471,3 +472,14 @@ def get_my_fees(
         db=db,
         student_id=current_user.id,
     )
+
+
+@router.get(
+    "/students",
+    response_model=list[AllocationStudentResponse],
+)
+def get_eligible_students(
+    db: AllocationDB,
+    current_user: AllocationStaff,
+):
+    return service.list_eligible_students(db)

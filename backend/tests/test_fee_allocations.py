@@ -806,3 +806,66 @@ def test_invalid_financial_amounts(total, paid):
             Decimal(total),
             Decimal(paid),
         )
+
+
+@pytest.mark.parametrize(
+    "role",
+    [UserRole.ADMIN, UserRole.ACCOUNTANT],
+)
+def test_student_lookup_allowed(client, role):
+    staff = create_test_user(client, role)
+
+    student = create_test_user(client, UserRole.STUDENT)
+
+    parent = create_test_user(client, UserRole.PARENT)
+
+    inactive = create_test_user(client, UserRole.STUDENT)
+
+    db_generator = app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        user = db.get(User, inactive["id"])
+        user.is_active = False
+        db.commit()
+    finally:
+        db_generator.close()
+
+    response = client.get(
+        "/api/fees/students",
+        headers=staff["headers"],
+    )
+
+    assert response.status_code == 200
+
+    records = response.json()
+    ids = {item["id"] for item in records}
+
+    assert student["id"] in ids
+    assert parent["id"] not in ids
+    assert inactive["id"] not in ids
+    assert staff["id"] not in ids
+
+    for item in records:
+        assert set(item.keys()) == {"id", "name", "email"}
+
+
+@pytest.mark.parametrize(
+    "role",
+    [UserRole.STUDENT, UserRole.PARENT],
+)
+def test_student_lookup_forbidden(client, role):
+    user = create_test_user(client, role)
+
+    response = client.get(
+        "/api/fees/students",
+        headers=user["headers"],
+    )
+
+    assert response.status_code == 403
+
+
+def test_student_lookup_requires_authentication(client):
+    response = client.get("/api/fees/students")
+
+    assert response.status_code == 401

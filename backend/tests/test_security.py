@@ -1,17 +1,16 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
 
 from app.core.config import settings
-
 from app.core.security import (
-    hash_password,
-    verify_password,
     create_access_token,
     decode_access_token,
     generate_refresh_token,
-    hash_refresh_token
+    hash_password,
+    hash_refresh_token,
+    verify_password,
 )
 
 
@@ -29,20 +28,14 @@ def test_correct_password():
 
     hashed = hash_password("TestPassword@123")
 
-    assert verify_password(
-        "TestPassword@123",
-        hashed
-    )
+    assert verify_password("TestPassword@123", hashed)
 
 
 def test_incorrect_password():
 
     hashed = hash_password("TestPassword@123")
 
-    assert not verify_password(
-        "WrongPassword",
-        hashed
-    )
+    assert not verify_password("WrongPassword", hashed)
 
 
 def test_unique_password_hashes():
@@ -56,10 +49,7 @@ def test_unique_password_hashes():
 
 def test_access_token():
 
-    token = create_access_token(
-        user_id=1,
-        session_id="test-session"
-    )
+    token = create_access_token(user_id=1, session_id="test-session")
 
     payload = decode_access_token(token)
 
@@ -71,13 +61,12 @@ def test_access_token():
 def test_invalid_access_token():
 
     with pytest.raises(jwt.InvalidTokenError):
-
         decode_access_token("invalid-token")
 
 
 def test_expired_access_token():
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     payload = {
         "sub": "1",
@@ -85,17 +74,12 @@ def test_expired_access_token():
         "type": "access",
         "iat": now - timedelta(minutes=10),
         "exp": now - timedelta(minutes=1),
-        "jti": "expired-test"
+        "jti": "expired-test",
     }
 
-    token = jwt.encode(
-        payload,
-        settings.SECRET_KEY,
-        algorithm=settings.ALGORITHM
-    )
+    token = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
     with pytest.raises(jwt.ExpiredSignatureError):
-
         decode_access_token(token)
 
 
