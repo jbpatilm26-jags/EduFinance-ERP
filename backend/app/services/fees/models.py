@@ -343,8 +343,39 @@ class StudentFeeAllocation(Base):
     structure: Mapped["FeeStructure"] = relationship(
         back_populates="allocations",
     )
+    student = relationship(
+        "User",
+        foreign_keys=[student_id],
+    )
+    allocator = relationship(
+        "User",
+        foreign_keys=[allocated_by],
+    )
 
     # Calculate remaining unpaid fee
     @property
     def outstanding_amount(self) -> Decimal:
         return self.total_amount - self.paid_amount
+
+
+def calculate_allocation_status(
+    total_amount: Decimal,
+    paid_amount: Decimal,
+) -> FeeAllocationStatus:
+
+    if total_amount <= Decimal("0.00"):
+        raise ValueError("Total amount must be positive")
+
+    if paid_amount < Decimal("0.00"):
+        raise ValueError("Paid amount cannot be negative")
+
+    if paid_amount > total_amount:
+        raise ValueError("Paid amount cannot exceed total amount")
+
+    if paid_amount == Decimal("0.00"):
+        return FeeAllocationStatus.UNPAID
+
+    if paid_amount == total_amount:
+        return FeeAllocationStatus.PAID
+
+    return FeeAllocationStatus.PARTIALLY_PAID

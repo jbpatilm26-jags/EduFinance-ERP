@@ -11,10 +11,12 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
-from app.services.auth.dependencies import require_roles
+from app.services.auth.dependencies import (
+    require_roles,
+)
 from app.services.auth.models import User, UserRole
 from app.services.fees import service
-from app.services.fees.models import FeeStructureStatus
+from app.services.fees.models import FeeAllocationStatus, FeeStructureStatus
 from app.services.fees.schemas import (
     FeeCategoryCreate,
     FeeCategoryResponse,
@@ -26,6 +28,9 @@ from app.services.fees.schemas import (
     FeeStructureResponse,
     FeeStructureSummaryResponse,
     FeeStructureUpdate,
+    StudentFeeAllocationCreate,
+    StudentFeeAllocationDetailResponse,
+    StudentFeeAllocationResponse,
 )
 
 # ==========================================
@@ -89,7 +94,25 @@ StaffUser = Annotated[
     User,
     Depends(staff_only),
 ]
+AllocationDB = Annotated[
+    Session,
+    Depends(get_db),
+]
 
+AllocationStaff = Annotated[
+    User,
+    Depends(
+        require_roles(
+            UserRole.ADMIN,
+            UserRole.ACCOUNTANT,
+        )
+    ),
+]
+
+AllocationStudent = Annotated[
+    User,
+    Depends(require_roles(UserRole.STUDENT)),
+]
 
 # ==========================================
 # PART 1: FEE CATEGORY MANAGEMENT
@@ -362,4 +385,89 @@ def archive_fee_structure(
     return service.archive_structure(
         db=db,
         structure_id=structure_id,
+    )
+
+
+# ==========================================
+# STUDENT FEE ALLOCATION ENDPOINTS
+# ==========================================
+
+
+@router.post(
+    "/allocations",
+    response_model=StudentFeeAllocationDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_student_fee_allocation(
+    data: StudentFeeAllocationCreate,
+    db: AllocationDB,
+    current_user: AllocationStaff,
+):
+
+    return service.create_allocation(
+        db=db,
+        data=data,
+        allocated_by=current_user.id,
+    )
+
+
+@router.get(
+    "/allocations",
+    response_model=list[StudentFeeAllocationDetailResponse],
+)
+def list_student_fee_allocations(
+    db: AllocationDB,
+    current_user: AllocationStaff,
+    student_id: Annotated[
+        int | None,
+        Query(gt=0),
+    ] = None,
+    fee_structure_id: Annotated[
+        int | None,
+        Query(gt=0),
+    ] = None,
+    allocation_status: FeeAllocationStatus | None = None,
+    overdue_only: bool = False,
+):
+
+    return service.list_allocations(
+        db=db,
+        student_id=student_id,
+        fee_structure_id=fee_structure_id,
+        allocation_status=allocation_status,
+        overdue_only=overdue_only,
+    )
+
+
+@router.get(
+    "/allocations/{allocation_id}",
+    response_model=StudentFeeAllocationDetailResponse,
+)
+def get_student_fee_allocation(
+    allocation_id: Annotated[
+        int,
+        Path(gt=0),
+    ],
+    db: AllocationDB,
+    current_user: AllocationStaff,
+):
+
+    return service.get_allocation(
+        db=db,
+        allocation_id=allocation_id,
+    )
+
+
+@router.get(
+    "/my-fees",
+    response_model=list[StudentFeeAllocationResponse],
+)
+def get_my_fees(
+    db: AllocationDB,
+    current_user: AllocationStudent,
+):
+
+    return service.list_student_allocations(
+        db=db,
+        student_id=current_user.id,
     )

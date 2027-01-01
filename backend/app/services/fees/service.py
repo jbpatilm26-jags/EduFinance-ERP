@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from fastapi import HTTPException, status
@@ -5,11 +6,14 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.services.auth.models import User, UserRole
 from app.services.fees.models import (
+    FeeAllocationStatus,
     FeeCategory,
     FeeStructure,
     FeeStructureItem,
     FeeStructureStatus,
+    StudentFeeAllocation,
 )
 from app.services.fees.schemas import (
     FeeCategoryCreate,
@@ -18,6 +22,7 @@ from app.services.fees.schemas import (
     FeeStructureItemCreate,
     FeeStructureItemUpdate,
     FeeStructureUpdate,
+    StudentFeeAllocationCreate,
 )
 
 MAX_FEE_TOTAL = Decimal("9999999999.99")
@@ -735,3 +740,290 @@ def archive_structure(
         db,
         structure_id,
     )
+
+
+# ==========================================
+# STUDENT FEE ALLOCATION SERVICE
+# ==========================================
+
+
+def get_eligible_student(
+    db: Session,
+    student_id: int,
+) -> User:
+
+    statement = select(User).where(User.id == student_id).with_for_update()
+
+    student = db.scalar(statement)
+
+    if student is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Student not found",
+        )
+
+    if student.role != UserRole.STUDENT:
+        raise HTTPException(
+            status_code=409,
+            detail="Selected user is not a student",
+        )
+
+    if not student.is_active:
+        raise HTTPException(
+            status_code=409,
+            detail="Student account is inactive",
+        )
+
+    return student
+
+
+def get_allocatable_structure(
+    db: Session,
+    structure_id: int,
+) -> FeeStructure:
+
+    statement = (
+        select(FeeStructure).where(FeeStructure.id == structure_id).with_for_update()
+    )
+
+    structure = db.scalar(statement)
+
+    if structure is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Fee structure not found",
+        )
+
+    if structure.status != FeeStructureStatus.ACTIVE:
+        raise HTTPException(
+            status_code=409,
+            detail="Only active fee structures can be allocated",
+        )
+
+    if not structure.items:
+        raise HTTPException(
+            status_code=409,
+            detail="Fee structure has no fee components",
+        )
+
+    if structure.total_amount <= Decimal("0.00"):
+        raise HTTPException(
+            status_code=409,
+            detail="Fee structure total must be positive",
+        )
+
+    return structure
+
+
+def find_existing_allocation(
+    db: Session,
+    student_id: int,
+    structure_id: int,
+) -> StudentFeeAllocation | None:
+
+    statement = select(StudentFeeAllocation).where(
+        StudentFeeAllocation.student_id == student_id,
+        StudentFeeAllocation.fee_structure_id == structure_id,
+    )
+
+    return db.scalar(statement)
+
+
+def get_allocation(
+    db: Session,
+    allocation_id: int,
+) -> StudentFeeAllocation:
+
+    statement = (
+        select(StudentFeeAllocation)
+        .options(
+            selectinload(StudentFeeAllocation.student),
+            selectinload(StudentFeeAllocation.structure),
+        )
+        .where(StudentFeeAllocation.id == allocation_id)
+    )
+
+    allocation = db.scalar(statement)
+
+    if allocation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Fee allocation not found",
+        )
+
+    return allocation
+
+
+def create_allocation(
+    db: Session,
+    data: StudentFeeAllocationCreate,
+    allocated_by: int,
+) -> StudentFeeAllocation:
+
+    try:
+        if data.due_date < date.today():
+            raise HTTPException(
+                status_code=422,
+                detail="Due date cannot be in the past",
+            )
+
+        student = get_eligible_student(
+            db,
+            data.student_id,
+        )
+
+        structure = get_allocatable_structure(
+            db,
+            data.fee_structure_id,
+        )
+
+        existing = find_existing_allocation(
+            db,
+            student.id,
+            structure.id,
+        )
+
+        if existing is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Fee structure already allocated to this student",
+            )
+
+        total = structure.total_amount
+
+        if total > Decimal("9999999999.99"):
+            raise HTTPException(
+                status_code=409,
+                detail="Total fee exceeds the supported amount",
+            )
+
+        allocation = StudentFeeAllocation(
+            student_id=student.id,
+            fee_structure_id=structure.id,
+            total_amount=total,
+            paid_amount=Decimal("0.00"),
+            due_date=data.due_date,
+            status=FeeAllocationStatus.UNPAID,
+            allocated_by=allocated_by,
+        )
+
+        db.add(allocation)
+        db.flush()
+
+        allocation_id = allocation.id
+
+        db.commit()
+
+    except HTTPException:
+        db.rollback()
+        raise
+
+    except IntegrityError as exc:
+        db.rollback()
+
+        constraint = getattr(
+            getattr(exc.orig, "diag", None),
+            "constraint_name",
+            None,
+        )
+
+        if constraint == "uq_student_fee_allocation":
+            raise HTTPException(
+                status_code=409,
+                detail="Fee structure already allocated to this student",
+            ) from exc
+
+        raise
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return get_allocation(
+        db,
+        allocation_id,
+    )
+
+
+def list_allocations(
+    db: Session,
+    student_id: int | None = None,
+    fee_structure_id: int | None = None,
+    allocation_status: FeeAllocationStatus | None = None,
+    overdue_only: bool = False,
+) -> list[StudentFeeAllocation]:
+
+    statement = select(StudentFeeAllocation).options(
+        selectinload(StudentFeeAllocation.student),
+        selectinload(StudentFeeAllocation.structure),
+    )
+
+    if student_id is not None:
+        statement = statement.where(StudentFeeAllocation.student_id == student_id)
+
+    if fee_structure_id is not None:
+        statement = statement.where(
+            StudentFeeAllocation.fee_structure_id == fee_structure_id
+        )
+
+    if allocation_status is not None:
+        statement = statement.where(StudentFeeAllocation.status == allocation_status)
+
+    if overdue_only:
+        statement = statement.where(
+            StudentFeeAllocation.due_date < date.today(),
+            StudentFeeAllocation.paid_amount < StudentFeeAllocation.total_amount,
+        )
+
+    statement = statement.order_by(
+        StudentFeeAllocation.due_date.asc(),
+        StudentFeeAllocation.id.asc(),
+    )
+
+    return list(db.scalars(statement).all())
+
+
+def list_student_allocations(
+    db: Session,
+    student_id: int,
+) -> list[StudentFeeAllocation]:
+
+    statement = (
+        select(StudentFeeAllocation)
+        .options(selectinload(StudentFeeAllocation.structure))
+        .where(StudentFeeAllocation.student_id == student_id)
+        .order_by(
+            StudentFeeAllocation.due_date.asc(),
+            StudentFeeAllocation.id.asc(),
+        )
+    )
+
+    return list(db.scalars(statement).all())
+
+
+# ==========================================
+# FINANCIAL BALANCE AND STATUS CALCULATION
+# ==========================================
+
+
+def calculate_allocation_status(
+    total_amount: Decimal,
+    paid_amount: Decimal,
+) -> FeeAllocationStatus:
+
+    if total_amount <= Decimal("0.00"):
+        raise ValueError("Total amount must be positive")
+
+    if paid_amount < Decimal("0.00"):
+        raise ValueError("Paid amount cannot be negative")
+
+    if paid_amount > total_amount:
+        raise ValueError("Paid amount cannot exceed total amount")
+
+    if paid_amount == Decimal("0.00"):
+        return FeeAllocationStatus.UNPAID
+
+    if paid_amount == total_amount:
+        return FeeAllocationStatus.PAID
+
+    return FeeAllocationStatus.PARTIALLY_PAID

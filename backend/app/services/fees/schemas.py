@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import (
@@ -9,7 +9,10 @@ from pydantic import (
     model_validator,
 )
 
-from app.services.fees.models import FeeStructureStatus
+from app.services.fees.models import (
+    FeeAllocationStatus,
+    FeeStructureStatus,
+)
 
 # ==========================================
 # FEE CATEGORY SCHEMAS
@@ -304,3 +307,92 @@ class FeeStructureSummaryResponse(BaseModel):
 
 class FeeStructureResponse(FeeStructureSummaryResponse):
     items: list[FeeStructureItemResponse]
+
+
+# ==========================================
+# STUDENT FEE ALLOCATION CREATE SCHEMA
+# ==========================================
+
+
+class StudentFeeAllocationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    student_id: int = Field(gt=0)
+
+    fee_structure_id: int = Field(gt=0)
+
+    due_date: date
+
+    @field_validator("due_date")
+    @classmethod
+    def validate_due_date(cls, value: date) -> date:
+
+        if value < date.today():
+            raise ValueError("Due date cannot be in the past")
+
+        return value
+
+
+# ==========================================
+# STUDENT SUMMARY SCHEMA
+# ==========================================
+
+
+class AllocationStudentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    email: str
+
+
+# ==========================================
+# ALLOCATION FEE STRUCTURE SUMMARY
+# ==========================================
+
+
+class AllocationStructureResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    academic_year: str
+    program: str
+    semester: int
+    status: FeeStructureStatus
+
+
+# ==========================================
+# STUDENT FEE ALLOCATION RESPONSE
+# ==========================================
+
+
+class StudentFeeAllocationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    student_id: int
+    fee_structure_id: int
+
+    total_amount: Decimal
+    paid_amount: Decimal
+    outstanding_amount: Decimal
+
+    due_date: date
+    status: FeeAllocationStatus
+
+    allocated_by: int
+
+    created_at: datetime
+    updated_at: datetime
+
+    structure: AllocationStructureResponse
+
+
+# ==========================================
+# STAFF ALLOCATION DETAILS RESPONSE
+# ==========================================
+
+
+class StudentFeeAllocationDetailResponse(StudentFeeAllocationResponse):
+    student: AllocationStudentResponse
