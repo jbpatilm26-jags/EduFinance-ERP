@@ -99,6 +99,19 @@ export default function DashboardLayout() {
             icon: ReceiptText,
             roles: ["student"],
         },
+        {
+            label: "Receipts",
+            path: "/receipts",
+            icon: ReceiptText,
+            roles: ["admin", "accountant"],
+        },
+
+        {
+            label: "My Receipts",
+            path: "/my-receipts",
+            icon: ReceiptText,
+            roles: ["student"],
+        },
     ];
 
     const visibleFeeNavigation = feeNavigation.filter(
