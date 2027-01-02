@@ -7,8 +7,11 @@ from app.core.config import settings
 from app.database.session import engine
 from app.services.auth.routes import router as auth_router
 from app.services.fees import models as fee_models  # noqa: F401
-from app.services.payments import models as payment_models  # noqa: F401
 from app.services.fees.routes import router as fees_router
+from app.services.payments import models as payment_models  # noqa: F401
+from app.services.payments.routes import (
+    router as payments_router,
+)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -17,6 +20,7 @@ app = FastAPI(
 )
 app.include_router(auth_router)
 app.include_router(fees_router)
+app.include_router(payments_router)
 
 app.add_middleware(
     CORSMiddleware,
