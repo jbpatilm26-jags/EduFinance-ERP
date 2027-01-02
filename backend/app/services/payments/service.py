@@ -148,7 +148,7 @@ def create_payment(
 
         # Outstanding amount validation
 
-        outstanding = allocation.total_amount - allocation.paid_amount
+        outstanding = allocation.outstanding_amount
 
         if outstanding <= ZERO:
             raise HTTPException(
@@ -195,6 +195,7 @@ def create_payment(
             allocation.status = calculate_allocation_status(
                 allocation.total_amount,
                 allocation.paid_amount,
+                allocation.concession_amount,
             )
 
         db.flush()

@@ -14,6 +14,10 @@ from app.services.payments.routes import (
 )
 from app.services.receipts import models as receipt_models  # noqa: F401
 from app.services.receipts.routes import router as receipts_router
+from app.services.scholarships import models as scholarship_models  # noqa: F401
+from app.services.scholarships.routes import (
+    router as scholarships_router,
+)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -24,6 +28,7 @@ app.include_router(auth_router)
 app.include_router(fees_router)
 app.include_router(payments_router)
 app.include_router(receipts_router)
+app.include_router(scholarships_router)
 
 app.add_middleware(
     CORSMiddleware,

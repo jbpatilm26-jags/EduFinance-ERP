@@ -902,6 +902,7 @@ def create_allocation(
             fee_structure_id=structure.id,
             total_amount=total,
             paid_amount=Decimal("0.00"),
+            concession_amount=Decimal("0.00"),
             due_date=data.due_date,
             status=FeeAllocationStatus.UNPAID,
             allocated_by=allocated_by,
@@ -972,7 +973,8 @@ def list_allocations(
     if overdue_only:
         statement = statement.where(
             StudentFeeAllocation.due_date < date.today(),
-            StudentFeeAllocation.paid_amount < StudentFeeAllocation.total_amount,
+            StudentFeeAllocation.paid_amount + StudentFeeAllocation.concession_amount
+            < StudentFeeAllocation.total_amount,
         )
 
     statement = statement.order_by(
@@ -1009,22 +1011,30 @@ def list_student_allocations(
 def calculate_allocation_status(
     total_amount: Decimal,
     paid_amount: Decimal,
+    concession_amount: Decimal = Decimal("0.00"),
 ) -> FeeAllocationStatus:
-
-    if total_amount <= Decimal("0.00"):
+    if total_amount <= 0:
         raise ValueError("Total amount must be positive")
 
-    if paid_amount < Decimal("0.00"):
+    if paid_amount < 0:
         raise ValueError("Paid amount cannot be negative")
+
+    if concession_amount < 0:
+        raise ValueError("Concession amount cannot be negative")
 
     if paid_amount > total_amount:
         raise ValueError("Paid amount cannot exceed total amount")
 
-    if paid_amount == Decimal("0.00"):
-        return FeeAllocationStatus.UNPAID
+    settled_amount = paid_amount + concession_amount
 
-    if paid_amount == total_amount:
+    if settled_amount > total_amount:
+        raise ValueError("Settled amount cannot exceed total fees")
+
+    if settled_amount == total_amount:
         return FeeAllocationStatus.PAID
+
+    if settled_amount == 0:
+        return FeeAllocationStatus.UNPAID
 
     return FeeAllocationStatus.PARTIALLY_PAID
 

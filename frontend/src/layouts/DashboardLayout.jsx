@@ -112,6 +112,18 @@ export default function DashboardLayout() {
             icon: ReceiptText,
             roles: ["student"],
         },
+        {
+            label: "Scholarships",
+            path: "/scholarships",
+            icon: GraduationCap,
+            roles: ["admin", "accountant"],
+        },
+        {
+            label: "My Scholarships",
+            path: "/my-scholarships",
+            icon: GraduationCap,
+            roles: ["student"],
+        },
     ];
 
     const visibleFeeNavigation = feeNavigation.filter(
