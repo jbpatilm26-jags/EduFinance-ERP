@@ -5,22 +5,21 @@ import {
   Navigate,
 } from "react-router-dom";
 
-import PaymentDashboard from "./pages/payments/PaymentDashboard";
-import MakePayment from "./pages/payments/MakePayment";
-import MyPayments from "./pages/payments/MyPayments";
-import PaymentDetails from "./pages/payments/PaymentDetails";
-
+// Authentication and Layout
 import { AuthProvider } from "./context/AuthContext";
-
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./layouts/DashboardLayout";
 
+// Authentication Pages
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
+
+// Workspace Pages
 import Dashboard from "./pages/dashboard/Dashboard";
 import Users from "./pages/users/Users";
 import Profile from "./pages/profile/Profile";
 
+// S01 - Fee Management
 import FeeDashboard from "./pages/fees/FeeDashboard";
 import FeeCategories from "./pages/fees/FeeCategories";
 import FeeStructures from "./pages/fees/FeeStructures";
@@ -28,74 +27,83 @@ import FeeStructureDetails from "./pages/fees/FeeStructureDetails";
 import FeeAllocations from "./pages/fees/FeeAllocations";
 import MyFees from "./pages/fees/MyFees";
 
+// S02 - Payment Management
+import PaymentDashboard from "./pages/payments/PaymentDashboard";
+import MakePayment from "./pages/payments/MakePayment";
+import MyPayments from "./pages/payments/MyPayments";
+import PaymentDetails from "./pages/payments/PaymentDetails";
+
+// S03 - Receipt Management
+import ReceiptDashboard from "./pages/receipts/ReceiptDashboard";
+import MyReceipts from "./pages/receipts/MyReceipts";
+import ReceiptDetails from "./pages/receipts/ReceiptDetails";
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+
+          {/* Default Route */}
+
           <Route
             path="/"
             element={<Navigate to="/dashboard" replace />}
           />
 
+          {/* Public Routes */}
+
           <Route path="/login" element={<Login />} />
+
           <Route path="/register" element={<Register />} />
 
+          {/* All Authenticated Users */}
+
           <Route element={<ProtectedRoute />}>
+
             <Route element={<DashboardLayout />}>
-              {/* Payment Management - Staff */}
 
-<Route
-  element={
-    <ProtectedRoute roles={["admin", "accountant"]} />
-  }
->
-  <Route
-    path="/payments"
-    element={<PaymentDashboard />}
-  />
-</Route>
+              {/* Common Workspace Routes */}
 
-{/* Payment Management - Student */}
+              <Route
+                path="/dashboard"
+                element={<Dashboard />}
+              />
 
-<Route
-  element={
-    <ProtectedRoute roles={["student"]} />
-  }
->
-  <Route
-    path="/payments/make/:allocationId"
-    element={<MakePayment />}
-  />
+              <Route
+                path="/profile"
+                element={<Profile />}
+              />
 
-  <Route
-    path="/my-payments"
-    element={<MyPayments />}
-  />
-</Route>
-
-{/* Payment Details - Authorized Users */}
-
-<Route
-  element={
-    <ProtectedRoute
-      roles={["admin", "accountant", "student"]}
-    />
-  }
->
-  <Route
-    path="/payments/:paymentId"
-    element={<PaymentDetails />}
-  />
-</Route>
-              {/* Admin and Accountant Fee Management */}
+              {/* Admin Only */}
 
               <Route
                 element={
-                  <ProtectedRoute roles={["admin", "accountant"]} />
+                  <ProtectedRoute roles={["admin"]} />
                 }
               >
-                <Route path="/fees" element={<FeeDashboard />} />
+                <Route
+                  path="/users"
+                  element={<Users />}
+                />
+              </Route>
+
+              {/* Admin and Accountant Services */}
+
+              <Route
+                element={
+                  <ProtectedRoute
+                    roles={["admin", "accountant"]}
+                  />
+                }
+              >
+
+                {/* Fee Management */}
+
+                <Route
+                  path="/fees"
+                  element={<FeeDashboard />}
+                />
 
                 <Route
                   path="/fees/categories"
@@ -116,37 +124,96 @@ export default function App() {
                   path="/fees/allocations"
                   element={<FeeAllocations />}
                 />
+
+                {/* Payment Management */}
+
+                <Route
+                  path="/payments"
+                  element={<PaymentDashboard />}
+                />
+
+                {/* Receipt Management */}
+
+                <Route
+                  path="/receipts"
+                  element={<ReceiptDashboard />}
+                />
+
               </Route>
 
-              {/* Student Fee Management */}
+              {/* Student Services */}
 
               <Route
-                element={<ProtectedRoute roles={["student"]} />}
+                element={
+                  <ProtectedRoute roles={["student"]} />
+                }
               >
-                <Route path="/my-fees" element={<MyFees />} />
+
+                {/* Student Fees */}
+
+                <Route
+                  path="/my-fees"
+                  element={<MyFees />}
+                />
+
+                {/* Student Payments */}
+
+                <Route
+                  path="/my-payments"
+                  element={<MyPayments />}
+                />
+
+                <Route
+                  path="/payments/make/:allocationId"
+                  element={<MakePayment />}
+                />
+
+                {/* Student Receipts */}
+
+                <Route
+                  path="/my-receipts"
+                  element={<MyReceipts />}
+                />
+
               </Route>
-              <Route
-                path="/dashboard"
-                element={<Dashboard />}
-              />
+
+              {/* Shared Payment and Receipt Details */}
 
               <Route
-                path="/profile"
-                element={<Profile />}
-              />
-
-              <Route
-                element={<ProtectedRoute roles={["admin"]} />}
+                element={
+                  <ProtectedRoute
+                    roles={[
+                      "admin",
+                      "accountant",
+                      "student",
+                    ]}
+                  />
+                }
               >
-                <Route path="/users" element={<Users />} />
+
+                <Route
+                  path="/payments/:paymentId"
+                  element={<PaymentDetails />}
+                />
+
+                <Route
+                  path="/receipts/:receiptId"
+                  element={<ReceiptDetails />}
+                />
+
               </Route>
+
             </Route>
+
           </Route>
+
+          {/* Unknown Route Fallback */}
 
           <Route
             path="*"
             element={<Navigate to="/dashboard" replace />}
           />
+
         </Routes>
       </AuthProvider>
     </BrowserRouter>
