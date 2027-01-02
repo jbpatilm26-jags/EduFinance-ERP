@@ -19,6 +19,8 @@ import {
     FileText,
     ClipboardList,
     IndianRupee,
+    CreditCard,
+    ReceiptText
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -83,6 +85,18 @@ export default function DashboardLayout() {
             label: "My Fees",
             path: "/my-fees",
             icon: IndianRupee,
+            roles: ["student"],
+        },
+        {
+            label: "Payments",
+            path: "/payments",
+            icon: CreditCard,
+            roles: ["admin", "accountant"],
+        },
+        {
+            label: "My Payments",
+            path: "/my-payments",
+            icon: ReceiptText,
             roles: ["student"],
         },
     ];
@@ -172,10 +186,9 @@ export default function DashboardLayout() {
                             to={to}
                             onClick={() => setMenuOpen(false)}
                             className={({ isActive }) =>
-                                `flex items-center gap-3 rounded-lg p-3 ${
-                                    isActive
-                                        ? "bg-teal-700 text-white"
-                                        : "text-slate-300 hover:bg-slate-800"
+                                `flex items-center gap-3 rounded-lg p-3 ${isActive
+                                    ? "bg-teal-700 text-white"
+                                    : "text-slate-300 hover:bg-slate-800"
                                 }`
                             }
                         >
@@ -203,10 +216,9 @@ export default function DashboardLayout() {
                                         end={item.path === "/fees"}
                                         onClick={() => setMenuOpen(false)}
                                         className={({ isActive }) =>
-                                            `mb-1 flex items-center gap-3 rounded-lg p-3 text-sm transition-colors ${
-                                                isActive
-                                                    ? "bg-teal-700 text-white"
-                                                    : "text-slate-300 hover:bg-slate-800"
+                                            `mb-1 flex items-center gap-3 rounded-lg p-3 text-sm transition-colors ${isActive
+                                                ? "bg-teal-700 text-white"
+                                                : "text-slate-300 hover:bg-slate-800"
                                             }`
                                         }
                                     >
