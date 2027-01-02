@@ -38,6 +38,9 @@ import ReceiptDashboard from "./pages/receipts/ReceiptDashboard";
 import MyReceipts from "./pages/receipts/MyReceipts";
 import ReceiptDetails from "./pages/receipts/ReceiptDetails";
 
+import ScholarshipDashboard from "./pages/scholarships/ScholarshipDashboard";
+import MyScholarships from "./pages/scholarships/MyScholarships";
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -206,6 +209,24 @@ export default function App() {
             </Route>
 
           </Route>
+
+          <Route
+            path="/scholarships"
+            element={
+              <ProtectedRoute roles={["admin", "accountant"]}>
+                <ScholarshipDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/my-scholarships"
+            element={
+              <ProtectedRoute roles={["student"]}>
+                <MyScholarships />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Unknown Route Fallback */}
 
