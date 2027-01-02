@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.database.session import Base
 from app.services.auth import models as auth_models  # noqa: F401
 from app.services.fees import models as fee_models  # noqa: F401
+from app.services.payments import models as payment_models  # noqa: F401
 
 # Import models so Alembic can detect the tables.
 

@@ -5,6 +5,11 @@ import {
   Navigate,
 } from "react-router-dom";
 
+import PaymentDashboard from "./pages/payments/PaymentDashboard";
+import MakePayment from "./pages/payments/MakePayment";
+import MyPayments from "./pages/payments/MyPayments";
+import PaymentDetails from "./pages/payments/PaymentDetails";
+
 import { AuthProvider } from "./context/AuthContext";
 
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -38,6 +43,51 @@ export default function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>
+              {/* Payment Management - Staff */}
+
+<Route
+  element={
+    <ProtectedRoute roles={["admin", "accountant"]} />
+  }
+>
+  <Route
+    path="/payments"
+    element={<PaymentDashboard />}
+  />
+</Route>
+
+{/* Payment Management - Student */}
+
+<Route
+  element={
+    <ProtectedRoute roles={["student"]} />
+  }
+>
+  <Route
+    path="/payments/make/:allocationId"
+    element={<MakePayment />}
+  />
+
+  <Route
+    path="/my-payments"
+    element={<MyPayments />}
+  />
+</Route>
+
+{/* Payment Details - Authorized Users */}
+
+<Route
+  element={
+    <ProtectedRoute
+      roles={["admin", "accountant", "student"]}
+    />
+  }
+>
+  <Route
+    path="/payments/:paymentId"
+    element={<PaymentDetails />}
+  />
+</Route>
               {/* Admin and Accountant Fee Management */}
 
               <Route
