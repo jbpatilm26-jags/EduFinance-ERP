@@ -9,6 +9,7 @@ from app.services.auth import models as auth_models  # noqa: F401
 from app.services.fees import models as fee_models  # noqa: F401
 from app.services.payments import models as payment_models  # noqa: F401
 from app.services.receipts import models as receipt_models  # noqa: F401
+from app.services.scholarships import models as scholarship_models  # noqa: F401
 # Import models so Alembic can detect the tables.
 
 config = context.config

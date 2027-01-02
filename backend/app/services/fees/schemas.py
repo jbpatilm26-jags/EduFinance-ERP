@@ -377,6 +377,8 @@ class StudentFeeAllocationResponse(BaseModel):
     total_amount: Decimal
     paid_amount: Decimal
     outstanding_amount: Decimal
+    concession_amount: Decimal
+    net_payable_amount: Decimal
 
     due_date: date
     status: FeeAllocationStatus

@@ -14,6 +14,7 @@ from app.services.payments.routes import (
 )
 from app.services.receipts import models as receipt_models  # noqa: F401
 from app.services.receipts.routes import router as receipts_router
+from app.services.scholarships import models as scholarship_models  # noqa: F401
 
 app = FastAPI(
     title=settings.APP_NAME,
