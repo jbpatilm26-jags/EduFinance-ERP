@@ -7,6 +7,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -263,3 +264,10 @@ class ScholarshipApplication(Base):
             name="ck_scholarship_review_consistency",
         ),
     )
+
+
+Index(
+    "uq_scholarship_scheme_name_lower",
+    func.lower(ScholarshipScheme.name),
+    unique=True,
+)

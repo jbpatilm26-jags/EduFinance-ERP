@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
@@ -13,7 +14,7 @@ from app.main import app
 from app.services.auth.models import UserRole
 from app.services.auth.schemas import UserRegister
 from app.services.auth.service import create_user
-from app.services.scholarships.models import ConcessionType
+from app.services.scholarships.models import ConcessionType, ScholarshipScheme
 from app.services.scholarships.service import (
     calculate_concession_amount,
 )
@@ -1079,3 +1080,32 @@ def test_student_cannot_access_summary(client, student):
     )
 
     assert response.status_code == 403
+
+
+def test_database_case_insensitive_scheme_uniqueness(
+    client,
+    admin,
+    scheme,
+):
+    generator = app.dependency_overrides[get_db]()
+    db = next(generator)
+
+    try:
+        duplicate = ScholarshipScheme(
+            name=scheme["name"].upper(),
+            description="Duplicate database test",
+            concession_type=ConcessionType.PERCENTAGE,
+            concession_value=Decimal("10.00"),
+            is_active=True,
+            created_by=admin["id"],
+        )
+
+        db.add(duplicate)
+
+        with pytest.raises(IntegrityError):
+            db.flush()
+
+        db.rollback()
+
+    finally:
+        generator.close()
